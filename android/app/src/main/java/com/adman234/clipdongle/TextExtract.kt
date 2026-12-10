@@ -220,7 +220,7 @@ object TextExtract {
                                     emit(cp.toChar().toString())
                                     if (!skip) pendingSkip = ucSkip
                                 }
-                                "emdash" -> emit("—")
+                                "emdash" -> emit("\u2014")
                                 "endash" -> emit("–")
                                 "bullet" -> emit("•")
                                 "lquote" -> emit("‘")
