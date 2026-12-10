@@ -91,9 +91,9 @@ private fun displayName(ctx: Context, uri: Uri): String =
         if (it.moveToFirst()) it.getString(0) else null
     } ?: uri.lastPathSegment ?: "file"
 
-private fun addTile(ctx: Context, cls: Class<*>, label: String) {
+private fun addTile(ctx: Context, cls: Class<*>, label: String, icon: Int) {
     ctx.getSystemService(StatusBarManager::class.java).requestAddTileService(
-        ComponentName(ctx, cls), label, Icon.createWithResource(ctx, R.drawable.ic_stat_dongle),
+        ComponentName(ctx, cls), label, Icon.createWithResource(ctx, icon),
         ctx.mainExecutor,
     ) { }
 }
@@ -270,8 +270,8 @@ private fun MainScreen() {
             )
             HorizontalDivider()
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { addTile(ctx, TypeTile::class.java, "Type clipboard") }) { Text("Add Type tile") }
-                OutlinedButton(onClick = { addTile(ctx, GrabTile::class.java, "Get PC clipboard") }) { Text("Add Get tile") }
+                OutlinedButton(onClick = { addTile(ctx, TypeTile::class.java, "Type clipboard", R.drawable.ic_tile_send) }) { Text("Add Type tile") }
+                OutlinedButton(onClick = { addTile(ctx, GrabTile::class.java, "Get PC clipboard", R.drawable.ic_tile_receive) }) { Text("Add Get tile") }
             }
         }
     }
