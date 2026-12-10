@@ -1,0 +1,4 @@
+# Firmware build output (release files live in firmware/dist)
+build/
+firmware/build/
+__pycache__/

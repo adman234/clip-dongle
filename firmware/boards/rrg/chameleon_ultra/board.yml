@@ -1,0 +1,5 @@
+board:
+  name: chameleon_ultra
+  full_name: Chameleon Ultra
+  socs:
+    - name: nrf52840

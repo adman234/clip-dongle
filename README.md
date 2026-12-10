@@ -1,0 +1,62 @@
+# Clip Dongle
+
+A keychain USB device for public PCs where you're not signed in to anything. It moves text between your phone and the PC without either one installing anything:
+
+- **Phone → PC:** the dongle is a USB keyboard and types what the phone sends.
+- **PC → phone:** the dongle is also a small USB drive called **CLIPDONGLE**. Anything saved onto it is sent to the phone, turned into text and copied to the clipboard. Then the drive wipes itself.
+
+It's built for two jobs: passing text to and from **Claude** on the phone, and moving **passwords and keys** without typing them by hand.
+
+| Part | Where |
+|---|---|
+| Firmware (nRF52840: Chameleon Ultra, or Seeed XIAO nRF52840) | [firmware/](firmware/) |
+| Android app | [android/](android/) |
+| Full plan and design notes | [BUILD-PLAN.md](BUILD-PLAN.md) |
+
+## Install
+
+- **App:** install with [Obtainium](https://obtainium.imranr.dev/) from this repository's URL. Obtainium picks up each new release. Or download the APK from the releases page.
+- **Firmware:** each release also has `clip-dongle-chameleon_ultra-dfu.zip`. To flash it, see [firmware/README.md](firmware/README.md#flash-the-chameleon-ultra).
+
+## Using it
+
+1. **Pair once.** Plug the dongle into any PC. In the app, tap **Pair** and pick ClipDongle. A new dongle accepts pairing straight away. Later, to pair a different phone, press **Caps Lock 5 times** on that PC or hold **button A** for 2 seconds.
+2. **Add the two Quick Settings tiles** from the app's Settings: **Type clipboard** and **Get PC clipboard**.
+
+From then on the app connects by itself whenever the dongle is nearby and plugged in.
+
+### Phone → PC
+
+**Click where the text should go on the PC first**, then use any of these:
+
+- Copy the text, then tap the **Type clipboard** tile.
+- Select text in any app, for example a reply in Claude, then pick **Type on PC** from the selection menu.
+- Share text or a document from any app to **Type on PC**.
+- Type it into the app's own box, with **Hide (password)** for secrets.
+
+If Bluetooth isn't connected, the app offers to **tap the phone on the dongle** instead (NFC).
+
+### PC → phone
+
+- **Get PC clipboard** (tile or app). Select or copy the text on the PC first. The dongle presses Ctrl+C, opens Run and types a one-line command that saves the clipboard onto its drive. Text lands on your phone's clipboard. Files copied in Explorer come across as files. This needs a PC that allows the Run dialog and PowerShell, with a US keyboard layout.
+- **Save or drag a file onto the CLIPDONGLE drive:** .txt, .md, .docx, .pdf, .rtf, .odt, code, pictures and so on. It's converted to text on the phone; pictures and scanned PDFs are read with on-device OCR.
+- **Tap the phone on the dongle:** the newest small file (up to about 3.8 KB) is also waiting on the dongle's NFC tag, encrypted. This works without Bluetooth.
+- **Read screen (camera):** when the PC blocks USB drives, photograph the screen. The text is read on the phone.
+
+Each arrival shows a notification with **Send to Claude**, which opens the Claude app with the text, or with the file itself for PDFs, pictures and Word files. **Share** sends it anywhere else.
+
+## Passwords and keys
+
+- **Typed text never touches the PC's clipboard.** Characters a US keyboard can't type are skipped, and the app tells you how many.
+- **Password managers mark copied passwords as sensitive.** After typing one, the app clears the phone's clipboard.
+- **Text from the PC is treated as sensitive** (you can change this). It's hidden in clipboard previews and notifications, and cleared from the phone's clipboard after 60 seconds.
+- **Get PC clipboard replaces the PC's clipboard afterwards** (can be turned off). Windows' own clipboard history (Win+V), if it's turned on, keeps its copy.
+- **The drive exists only in the dongle's RAM.** It's wiped once the phone has the files, and when the dongle is unplugged.
+- **The links are encrypted.** Bluetooth uses LE Secure Connections with one bonded phone. The NFC tag is AES-256-GCM with a key the app gives the dongle over Bluetooth, and every tap uses a fresh challenge, so a recorded tap can't be replayed.
+- **The public PC can still see what's typed.** It's a keyboard as far as the PC knows, so a keylogger on that PC sees the typed text, and the Get PC clipboard command shows briefly in Run.
+
+## Building
+
+- **Firmware:** see [firmware/README.md](firmware/README.md).
+- **App:** needs JDK 21 and the Android SDK (platform 36). Run `cd android && ./gradlew testDebugUnitTest assembleDebug`. To build without a local SDK, use [tools/vm-android.sh](tools/vm-android.sh) in the test VM.
+- **Releases** are built by GitHub Actions when a `v*` tag is pushed. The APK is signed with the key in the repository secrets `CLIPDONGLE_KEYSTORE_B64` and `CLIPDONGLE_KEYSTORE_PASSWORD`.

@@ -1,0 +1,155 @@
+/*
+ * Chameleon Ultra (RfidResearchGroup, open hardware), nRF52840.
+ * Pins from ChameleonUltra firmware/common/hw_connect.c (PROJECT_CHAMELEON_ULTRA).
+ *
+ * Flash layout keeps the stock MBR + SoftDevice S140 7.2.0 and the stock
+ * Nordic secure DFU bootloader, so the device can always go back to the
+ * official firmware:
+ *   0x00000-0x27000  MBR + SoftDevice (not used by this app)
+ *   0x27000-0xF0000  this app
+ *   0xF0000-0xF3000  settings (the bootloader keeps these 12 KB across DFU)
+ *   0xF3000-0x100000 bootloader, MBR params, bootloader settings
+ */
+/dts-v1/;
+#include <nordic/nrf52840_qiaa.dtsi>
+#include <zephyr/dt-bindings/input/input-event-codes.h>
+
+/ {
+	model = "Chameleon Ultra";
+	compatible = "chameleon-ultra";
+
+	chosen {
+		zephyr,sram = &sram0;
+		zephyr,flash = &flash0;
+		zephyr,code-partition = &code_partition;
+	};
+
+	/* Colour lines shared by all 8 slot LEDs (active low). Slot LEDs 4 and 5
+	 * are switched on by the hogs below, so these set the status colour. */
+	leds {
+		compatible = "gpio-leds";
+		led_r: led_r {
+			gpios = <&gpio0 24 GPIO_ACTIVE_LOW>;
+			label = "Status red";
+		};
+		led_g: led_g {
+			gpios = <&gpio0 22 GPIO_ACTIVE_LOW>;
+			label = "Status green";
+		};
+		led_b: led_b {
+			gpios = <&gpio1 0 GPIO_ACTIVE_LOW>;
+			label = "Status blue";
+		};
+	};
+
+	buttons {
+		compatible = "gpio-keys";
+		button_a: button_a {
+			gpios = <&gpio0 26 (GPIO_ACTIVE_HIGH | GPIO_PULL_DOWN)>;
+			label = "Button A";
+			zephyr,code = <INPUT_KEY_A>;
+		};
+		/* Held while plugging in, B also enters the stock bootloader (DFU). */
+		button_b: button_b {
+			gpios = <&gpio1 2 (GPIO_ACTIVE_HIGH | GPIO_PULL_DOWN)>;
+			label = "Button B";
+			zephyr,code = <INPUT_KEY_B>;
+		};
+	};
+
+	aliases {
+		led0 = &led_r;
+		led1 = &led_g;
+		led2 = &led_b;
+		sw0 = &button_a;
+		sw1 = &button_b;
+	};
+};
+
+&gpiote {
+	status = "okay";
+};
+
+&gpio0 {
+	status = "okay";
+
+	/* Slot LEDs 1, 2, 3, 7, 8 off */
+	slot_leds_off {
+		gpio-hog;
+		gpios = <20 GPIO_ACTIVE_HIGH>, <17 GPIO_ACTIVE_HIGH>, <15 GPIO_ACTIVE_HIGH>,
+			<8 GPIO_ACTIVE_HIGH>, <6 GPIO_ACTIVE_HIGH>;
+		output-low;
+	};
+	/* Slot LEDs 4 and 5 (the middle pair) on: they show the status colour */
+	slot_leds_status {
+		gpio-hog;
+		gpios = <13 GPIO_ACTIVE_HIGH>, <12 GPIO_ACTIVE_HIGH>;
+		output-high;
+	};
+	/* 125 kHz reader antenna driver off */
+	lf_ant_driver_off {
+		gpio-hog;
+		gpios = <31 GPIO_ACTIVE_HIGH>;
+		output-low;
+	};
+};
+
+&gpio1 {
+	status = "okay";
+
+	/* Slot LED 6 off */
+	slot_led6_off {
+		gpio-hog;
+		gpios = <9 GPIO_ACTIVE_HIGH>;
+		output-low;
+	};
+	/* "Field" LED off (active low) */
+	field_led_off {
+		gpio-hog;
+		gpios = <1 GPIO_ACTIVE_HIGH>;
+		output-high;
+	};
+	/* HF reader chip (RC522) powered down */
+	reader_power_off {
+		gpio-hog;
+		gpios = <15 GPIO_ACTIVE_HIGH>;
+		output-low;
+	};
+	/* HF antenna switched to the nRF52840's own NFC tag interface */
+	hf_ant_tag_mode {
+		gpio-hog;
+		gpios = <10 GPIO_ACTIVE_HIGH>;
+		output-high;
+	};
+};
+
+zephyr_udc0: &usbd {
+	status = "okay";
+};
+
+&flash0 {
+	partitions {
+		compatible = "fixed-partitions";
+		#address-cells = <1>;
+		#size-cells = <1>;
+
+		sd_partition: partition@0 {
+			label = "mbr-softdevice";
+			reg = <0x00000000 0x00027000>;
+			read-only;
+		};
+		code_partition: partition@27000 {
+			label = "app";
+			reg = <0x00027000 0x000c9000>;
+		};
+		storage_partition: partition@f0000 {
+			label = "storage";
+			reg = <0x000f0000 0x00003000>;
+		};
+		boot_partition: partition@f3000 {
+			label = "bootloader";
+			reg = <0x000f3000 0x0000d000>;
+			read-only;
+		};
+	};
+};

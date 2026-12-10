@@ -1,0 +1,14 @@
+/ {
+	hid_dev_0: hid_dev_0 {
+		compatible = "zephyr,hid-device";
+		label = "HID0";
+		protocol-code = "keyboard";
+		in-report-size = <8>;
+		in-polling-period-us = <1000>;
+	};
+};
+
+/* NFC tag interface (see src/nfc_tap.c). */
+&nfct {
+	status = "okay";
+};
