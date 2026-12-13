@@ -1,6 +1,7 @@
 package com.adman234.clipdongle
 
 import android.annotation.SuppressLint
+import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
 import android.bluetooth.le.ScanFilter
 import android.companion.AssociationInfo
@@ -19,6 +20,9 @@ import java.util.Locale
  * device picker, and later tells [PresenceService] when the dongle is nearby.
  */
 object Pairing {
+    /** What to tell the user after the last pairing attempt. */
+    var lastNote = ""
+
     private fun cdm(ctx: Context) = ctx.getSystemService(CompanionDeviceManager::class.java)
 
     fun start(ctx: Context, launch: (IntentSender) -> Unit, done: (String?) -> Unit) {
@@ -50,8 +54,15 @@ object Pairing {
         prefs.address = address
         val device = ctx.getSystemService(BluetoothManager::class.java).adapter.getRemoteDevice(address)
         // The dongle accepts pairing while it has no phone, or for 2 minutes after
-        // Caps Lock x5 / holding button A.
-        device.createBond()
+        // Caps Lock x5 / holding button A. Apps can't remove an old Android pairing,
+        // and createBond() does nothing while one exists, so say so.
+        lastNote = if (device.bondState == BluetoothDevice.BOND_BONDED) {
+            "Android already had a pairing with this dongle and kept it. If it doesn't connect, " +
+                "forget ClipDongle in Bluetooth settings and tap Pair again."
+        } else {
+            device.createBond()
+            "Paired. Accept the Bluetooth pairing request if one appears."
+        }
         @Suppress("DEPRECATION")
         runCatching { cdm(ctx).startObservingDevicePresence(address) }
         DongleService.start(ctx)

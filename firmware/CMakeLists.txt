@@ -16,4 +16,5 @@ target_sources(app PRIVATE
 	src/outbox.c
 	src/macro.c
 	src/nfc_tap.c
+	src/system.c
 )

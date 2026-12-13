@@ -18,7 +18,8 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 
-enum class Link { OFF, CONNECTING, CONNECTED, READY }
+/** UNPAIRED: the link keeps failing before it is encrypted; the user has to pair again. */
+enum class Link { OFF, CONNECTING, CONNECTED, READY, UNPAIRED }
 
 /**
  * GATT client for the dongle: one operation at a time, reconnects by itself.
@@ -45,8 +46,22 @@ class DongleClient(
     @Volatile var mtu = 23
         private set
 
+    // Connections that dropped before setup finished, in a row. The dongle drops a
+    // link that isn't encrypted within 10 s, so this means the pairing is broken.
+    @Volatile private var readyThisLink = false
+    @Volatile private var failedSetups = 0
+    @Volatile private var gaveUp = false
+
+    private fun unpairedText(): String =
+        if (adapter.getRemoteDevice(address).bondState == BluetoothDevice.BOND_BONDED) {
+            "The dongle has forgotten this phone. In Bluetooth settings, forget ClipDongle, then tap Pair again."
+        } else {
+            "Not paired with the dongle. Hold its button A for 2 seconds, then tap Pair again."
+        }
+
     fun connect(auto: Boolean) {
-        if (closed) return
+        if (closed || gaveUp) return
+        readyThisLink = false
         val device = adapter.getRemoteDevice(address)
         listener.onLink(Link.CONNECTING, if (auto) "Waiting for the dongle" else "Connecting")
         gatt = device.connectGatt(ctx, auto, callback, BluetoothDevice.TRANSPORT_LE)
@@ -71,6 +86,13 @@ class DongleClient(
                 pending?.complete(-1)
                 g.close()
                 if (gatt === g) gatt = null
+                if (gaveUp) return // keep showing UNPAIRED
+                if (!readyThisLink && !closed) failedSetups++
+                if (failedSetups >= 3) {
+                    gaveUp = true
+                    listener.onLink(Link.UNPAIRED, unpairedText())
+                    return
+                }
                 listener.onLink(Link.OFF, "Not connected")
                 if (!closed) {
                     scope.launch {
@@ -144,10 +166,14 @@ class DongleClient(
                 delay(1500)
             }
             if (st != 0) {
-                listener.onLink(Link.CONNECTED, "Not paired: open the app and pair again ($st)")
+                gaveUp = true
+                listener.onLink(Link.UNPAIRED, unpairedText())
+                g.disconnect()
                 return
             }
         }
+        readyThisLink = true
+        failedSetups = 0
         listener.onLink(Link.READY, "Connected")
     }
 

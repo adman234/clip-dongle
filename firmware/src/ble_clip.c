@@ -16,6 +16,7 @@
 #include "nfc_tap.h"
 #include "outbox.h"
 #include "status_led.h"
+#include "system.h"
 #include "typer.h"
 
 LOG_MODULE_REGISTER(ble_clip, LOG_LEVEL_INF);
@@ -31,6 +32,7 @@ LOG_MODULE_REGISTER(ble_clip, LOG_LEVEL_INF);
 #define OP_ACK 0x06
 #define OP_GRAB 0x07
 #define OP_NFCKEY 0x08
+#define OP_RESTART 0x09 /* + u8: 0 = restart, 1 = into the bootloader (update mode) */
 
 #define ATT_ERR_BUSY 0x80
 #define ATT_ERR_TOO_LONG 0x81
@@ -320,6 +322,14 @@ static ssize_t ctrl_write(struct bt_conn *conn, const struct bt_gatt_attr *attr,
 		}
 		break;
 
+	case OP_RESTART:
+		/* Only a bonded device gets here: the characteristic needs encryption. */
+		if (len != 2 || p[1] > 1) {
+			return BT_GATT_ERR(BT_ATT_ERR_INVALID_ATTRIBUTE_LEN);
+		}
+		system_restart_later(p[1] == 1);
+		break;
+
 	default:
 		return BT_GATT_ERR(BT_ATT_ERR_NOT_SUPPORTED);
 	}
@@ -502,6 +512,8 @@ int ble_clip_init(void)
 	if (err) {
 		return err;
 	}
+	/* Before bt_enable(): it loads the bonds from this partition. */
+	system_storage_check();
 	err = bt_enable(NULL);
 	if (err) {
 		return err;

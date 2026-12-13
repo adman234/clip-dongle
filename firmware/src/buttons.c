@@ -10,18 +10,14 @@
 #include <zephyr/kernel.h>
 #include <zephyr/logging/log.h>
 
-#include <hal/nrf_power.h>
-#include <zephyr/sys/reboot.h>
 
 #include "ble_clip.h"
+#include "system.h"
 
 LOG_MODULE_REGISTER(buttons, LOG_LEVEL_INF);
 
 #define PAIR_HOLD K_SECONDS(2)
 #define DFU_HOLD K_SECONDS(3)
-
-/* The nRF5 SDK secure bootloader enters DFU mode when GPREGRET holds this. */
-#define BOOTLOADER_DFU_START 0xB1
 
 static bool a_down;
 static bool b_down;
@@ -35,9 +31,7 @@ static void pair_fn(struct k_work *w)
 static void dfu_fn(struct k_work *w)
 {
 	ARG_UNUSED(w);
-	LOG_INF("restarting into the bootloader");
-	nrf_power_gpregret_set(NRF_POWER, 0, BOOTLOADER_DFU_START);
-	sys_reboot(SYS_REBOOT_WARM);
+	system_restart(true);
 }
 
 static K_WORK_DELAYABLE_DEFINE(pair_work, pair_fn);

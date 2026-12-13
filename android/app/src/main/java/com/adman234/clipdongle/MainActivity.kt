@@ -1,5 +1,6 @@
 package com.adman234.clipdongle
 
+import android.provider.Settings
 import android.Manifest
 import android.app.StatusBarManager
 import android.content.ComponentName
@@ -145,14 +146,19 @@ private fun MainScreen() {
                         "otherwise press Caps Lock 5 times on that PC, or hold button A for 2 seconds."
                     Pairing.start(ctx, { picker.launch(IntentSenderRequest.Builder(it).build()) }) { err ->
                         address = prefs.address
-                        pairNote = err ?: "Paired. Accept the Bluetooth pairing request if one appears."
+                        pairNote = err ?: Pairing.lastNote
                     }
                 }) { Text(if (address == null) "Pair" else "Pair again") }
+                if (state.link == Link.UNPAIRED) {
+                    OutlinedButton(onClick = {
+                        ctx.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
+                    }) { Text("Bluetooth settings") }
+                }
                 if (address != null) {
                     OutlinedButton(onClick = {
                         Pairing.forget(ctx)
                         address = null
-                        pairNote = "Forgotten. Also remove ClipDongle in Android's Bluetooth settings."
+                        pairNote = "Forgotten. Now also forget ClipDongle in Android's Bluetooth settings, or pairing again won't work."
                     }) { Text("Forget") }
                 }
             }
