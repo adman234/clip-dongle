@@ -45,22 +45,22 @@ object Notify {
     }
 
     fun received(ctx: Context, r: Deliver.Received) {
+        val prefs = Prefs(ctx)
+        // Text is already on the clipboard; only files (which aren't) always notify.
+        if (r.text != null && !prefs.notifyCopied) return
         val title = when {
             r.text != null -> "Copied from PC: ${r.name}"
             else -> "Got ${r.name} from the PC"
         }
         val body = when {
-            r.text == null -> "Couldn't read it as text. Share it or send it to Claude."
+            r.text == null -> "Couldn't read it as text. Share it to open or save it."
             r.sensitive -> "On your clipboard (hidden: may be a password)"
             else -> r.text.take(200)
         }
-        val claude = PendingIntent.getActivity(
-            ctx, 1, Share.toClaude(ctx, r), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-        )
         val share = PendingIntent.getActivity(
             ctx, 2, Share.chooser(ctx, r), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        val n = Notification.Builder(ctx, CH_RECEIVED)
+        val b = Notification.Builder(ctx, CH_RECEIVED)
             .setSmallIcon(R.drawable.ic_stat_dongle)
             .setContentTitle(title)
             .setContentText(body)
@@ -68,10 +68,14 @@ object Notify {
             .setContentIntent(openApp(ctx))
             .setAutoCancel(true)
             .setVisibility(if (r.sensitive) Notification.VISIBILITY_PRIVATE else Notification.VISIBILITY_PUBLIC)
-            .addAction(Notification.Action.Builder(null, "Send to Claude", claude).build())
-            .addAction(Notification.Action.Builder(null, "Share", share).build())
-            .build()
-        ctx.getSystemService(NotificationManager::class.java).notify(ID_RECEIVED, n)
+        if (prefs.showClaude) {
+            val claude = PendingIntent.getActivity(
+                ctx, 1, Share.toClaude(ctx, r), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            )
+            b.addAction(Notification.Action.Builder(null, "Send to Claude", claude).build())
+        }
+        b.addAction(Notification.Action.Builder(null, "Share", share).build())
+        ctx.getSystemService(NotificationManager::class.java).notify(ID_RECEIVED, b.build())
     }
 
     fun problem(ctx: Context, title: String, text: String) {

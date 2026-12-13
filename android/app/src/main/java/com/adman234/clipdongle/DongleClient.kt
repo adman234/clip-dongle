@@ -54,9 +54,9 @@ class DongleClient(
 
     private fun unpairedText(): String =
         if (adapter.getRemoteDevice(address).bondState == BluetoothDevice.BOND_BONDED) {
-            "The dongle has forgotten this phone. In Bluetooth settings, forget ClipDongle, then tap Pair again."
+            "The dongle has forgotten this phone. In Bluetooth settings, forget ClipDongle. Then: ${Pairing.HOLD_A}"
         } else {
-            "Not paired with the dongle. Hold its button A for 2 seconds, then tap Pair again."
+            "Not paired with the dongle. ${Pairing.HOLD_A}"
         }
 
     fun connect(auto: Boolean) {

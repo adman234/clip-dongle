@@ -16,6 +16,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -25,7 +26,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Card
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
@@ -44,6 +50,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -72,6 +79,28 @@ private fun Section(title: String, content: @Composable () -> Unit) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(title, style = MaterialTheme.typography.titleMedium)
             content()
+        }
+    }
+}
+
+/** A card that shows only its title until tapped. */
+@Composable
+private fun FoldingSection(title: String, content: @Composable () -> Unit) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(
+                Modifier.fillMaxWidth().clickable { open = !open },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Filled.Settings, contentDescription = null)
+                Text(title, Modifier.padding(start = 8.dp).weight(1f), style = MaterialTheme.typography.titleMedium)
+                Icon(
+                    if (open) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
+                    contentDescription = if (open) "Hide $title" else "Show $title",
+                )
+            }
+            if (open) content()
         }
     }
 }
@@ -108,6 +137,7 @@ private fun MainScreen() {
     val last by Deliver.last.collectAsStateWithLifecycle()
     var address by remember { mutableStateOf(prefs.address) }
     var pairNote by remember { mutableStateOf("") }
+    var showClaude by remember { mutableStateOf(prefs.showClaude) }
 
     val permissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         DongleService.start(ctx)
@@ -139,14 +169,22 @@ private fun MainScreen() {
 
         Section("Dongle") {
             Text(if (address == null) "Not paired" else state.detail)
-            if (pairNote.isNotEmpty()) Text(pairNote, style = MaterialTheme.typography.bodySmall)
+            if (pairNote.isNotEmpty()) {
+                Text(pairNote, style = MaterialTheme.typography.bodySmall)
+            } else if (address == null || state.link == Link.UNPAIRED) {
+                Text(
+                    "To pair: plug the dongle into a PC. ${Pairing.HOLD_A} " +
+                        "(Or press Caps Lock 5 times on that PC.)",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = {
-                    pairNote = "Plug the dongle into a PC. A new dongle accepts pairing straight away; " +
-                        "otherwise press Caps Lock 5 times on that PC, or hold button A for 2 seconds."
-                    Pairing.start(ctx, { picker.launch(IntentSenderRequest.Builder(it).build()) }) { err ->
+                    pairNote = "Pick ClipDongle in the list. It only accepts pairing for 2 minutes " +
+                        "after you hold its button A for 2 seconds (light blinks purple)."
+                    Pairing.start(ctx, { picker.launch(IntentSenderRequest.Builder(it).build()) }) { msg ->
                         address = prefs.address
-                        pairNote = err ?: Pairing.lastNote
+                        pairNote = msg
                     }
                 }) { Text(if (address == null) "Pair" else "Pair again") }
                 if (state.link == Link.UNPAIRED) {
@@ -214,7 +252,9 @@ private fun MainScreen() {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(onClick = { Clip.copy(ctx, name, text, false, 0); imported = null }) { Text("Copy") }
                         OutlinedButton(onClick = { SendActivity.typeText(ctx, text, false) }) { Text("Type on PC") }
-                        OutlinedButton(onClick = { Share.start(ctx, Share.toClaude(ctx, Share.text(text))) }) { Text("Claude") }
+                        if (showClaude) {
+                            OutlinedButton(onClick = { Share.start(ctx, Share.toClaude(ctx, Share.text(text))) }) { Text("Claude") }
+                        }
                     }
                 }
                 TextButton(onClick = { imported = null }) { Text("Dismiss") }
@@ -233,19 +273,22 @@ private fun MainScreen() {
                     r.text?.let { t ->
                         Button(onClick = { Clip.copy(ctx, "From PC", t, r.sensitive, prefs.clearClipSeconds) }) { Text("Copy") }
                     }
-                    OutlinedButton(onClick = { Share.start(ctx, Share.toClaude(ctx, r)) }) { Text("Send to Claude") }
+                    if (showClaude) {
+                        OutlinedButton(onClick = { Share.start(ctx, Share.toClaude(ctx, r)) }) { Text("Send to Claude") }
+                    }
                     OutlinedButton(onClick = { Share.start(ctx, Share.chooser(ctx, r)) }) { Text("Share") }
                 }
             }
         }
 
-        Section("Settings") {
+        FoldingSection("Settings") {
             var copyFirst by remember { mutableStateOf(prefs.grabCopyFirst) }
             var clearPc by remember { mutableStateOf(prefs.grabClearPc) }
             var sensitive by remember { mutableStateOf(prefs.receivedSensitive) }
             var clearAfter by remember { mutableStateOf(prefs.clearAfterTyping) }
             var autoClear by remember { mutableStateOf(prefs.clearClipSeconds > 0) }
             var delayMs by remember { mutableFloatStateOf(prefs.typingDelay.toFloat()) }
+            var notifyCopied by remember { mutableStateOf(prefs.notifyCopied) }
 
             SettingSwitch("Copy the PC selection first", "Get PC clipboard presses Ctrl+C before saving. Avoid in terminals.", copyFirst) {
                 copyFirst = it; prefs.grabCopyFirst = it
@@ -262,6 +305,13 @@ private fun MainScreen() {
             }
             SettingSwitch("Clear the phone clipboard after typing a password", "When the copied text was marked sensitive (password managers do this).", clearAfter) {
                 clearAfter = it; prefs.clearAfterTyping = it
+            }
+            HorizontalDivider()
+            SettingSwitch("Notify when text arrives from the PC", "Files from the PC always show a notification.", notifyCopied) {
+                notifyCopied = it; prefs.notifyCopied = it
+            }
+            SettingSwitch("Show Send to Claude buttons", "In the app, the camera reader and notifications.", showClaude) {
+                showClaude = it; prefs.showClaude = it
             }
             HorizontalDivider()
             Text("Typing delay: ${delayMs.toInt()} ms per key (raise it if a PC drops characters)")

@@ -20,8 +20,8 @@ It's built for two jobs: passing text to and from **Claude** on the phone, and m
 
 ## Using it
 
-1. **Pair once.** Plug the dongle into any PC. In the app, tap **Pair** and pick ClipDongle. A new dongle accepts pairing straight away. Later, to pair a different phone, press **Caps Lock 5 times** on that PC or hold **button A** for 2 seconds.
-2. **Add the two Quick Settings tiles** from the app's Settings: **Type clipboard** and **Get PC clipboard**.
+1. **Pair once.** Plug the dongle into any PC. In the app, tap **Pair** and pick ClipDongle. A new dongle accepts pairing straight away. Later, to pair a different phone, hold **button A** for 2 seconds until the light blinks purple (or press **Caps Lock 5 times** on that PC), then tap **Pair** within 2 minutes. If the dongle refuses, the app says so and what to do next.
+2. **Add the two Quick Settings tiles** from the app's **Settings** dropdown (tap it to open): **Type clipboard** and **Get PC clipboard**.
 
 From then on the app connects by itself whenever the dongle is nearby and plugged in.
 
@@ -43,7 +43,7 @@ If Bluetooth isn't connected, the app offers to **tap the phone on the dongle** 
 - **Tap the phone on the dongle:** the newest small file (up to about 3.8 KB) is also waiting on the dongle's NFC tag, encrypted. This works without Bluetooth.
 - **Read screen (camera):** when the PC blocks USB drives, photograph the screen. The text is read on the phone.
 
-Each arrival shows a notification with **Send to Claude**, which opens the Claude app with the text, or with the file itself for PDFs, pictures and Word files. **Share** sends it anywhere else.
+Text from the PC goes straight onto the clipboard, quietly. A file that isn't text shows a notification with **Share**, which sends it anywhere. Two optional switches under **Settings**: a notification for text as well, and **Send to Claude** buttons, which open the Claude app with the text, or with the file itself for PDFs, pictures and Word files.
 
 ## Passwords and keys
 

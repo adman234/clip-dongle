@@ -57,4 +57,14 @@ class Prefs(ctx: Context) {
     var clearAfterTyping: Boolean
         get() = p.getBoolean("clear_after_typing", true)
         set(v) = p.edit().putBoolean("clear_after_typing", v).apply()
+
+    /** Show a notification when text from the PC lands on the clipboard. Files always notify. */
+    var notifyCopied: Boolean
+        get() = p.getBoolean("notify_copied", false)
+        set(v) = p.edit().putBoolean("notify_copied", v).apply()
+
+    /** Show "Send to Claude" buttons in the app and on notifications. */
+    var showClaude: Boolean
+        get() = p.getBoolean("show_claude", false)
+        set(v) = p.edit().putBoolean("show_claude", v).apply()
 }

@@ -136,10 +136,12 @@ private fun CameraScreen(onDone: () -> Unit) {
                     Clip.copy(ctx, "From PC screen", result, p.receivedSensitive, p.clearClipSeconds)
                     onDone()
                 }) { Text("Copy") }
-                OutlinedButton(onClick = {
-                    Share.start(ctx, Share.toClaude(ctx, Share.text(result)))
-                    onDone()
-                }) { Text("Send to Claude") }
+                if (Prefs(ctx).showClaude) {
+                    OutlinedButton(onClick = {
+                        Share.start(ctx, Share.toClaude(ctx, Share.text(result)))
+                        onDone()
+                    }) { Text("Send to Claude") }
+                }
                 OutlinedButton(onClick = { text = null; note = "Point at the text, then Capture." }) { Text("Retake") }
             }
         }
