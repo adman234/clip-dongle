@@ -37,7 +37,8 @@ class DongleService : LifecycleService(), DongleClient.Listener {
             private set
 
         fun start(ctx: Context) {
-            if (Prefs(ctx).address != null) {
+            val p = Prefs(ctx)
+            if (p.address != null && !p.bluetoothOff) {
                 ctx.startForegroundService(Intent(ctx, DongleService::class.java))
             }
         }
@@ -102,6 +103,8 @@ class DongleService : LifecycleService(), DongleClient.Listener {
         if (prefs.keySentTo != prefs.address) {
             if (c.write(Protocol.nfcKey(prefs.nfcKey)) == 0) prefs.keySentTo = prefs.address
         }
+        // NFC only: Bluetooth was just for handing over the key.
+        if (prefs.bluetoothOff) stopSelf()
     }
 
     override fun onStatus(status: TyperStatus) {

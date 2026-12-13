@@ -111,7 +111,10 @@ object Pairing {
 
     /** Remember the dongle and start talking to it. */
     private fun keep(ctx: Context, address: String) {
-        Prefs(ctx).address = address
+        val prefs = Prefs(ctx)
+        prefs.address = address
+        // A new pairing: hand the NFC key over again (also lets NFC only connect once).
+        prefs.keySentTo = null
         @Suppress("DEPRECATION")
         runCatching { cdm(ctx).startObservingDevicePresence(address) }
         DongleService.start(ctx)

@@ -106,13 +106,19 @@ private fun FoldingSection(title: String, content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun SettingSwitch(label: String, detail: String, value: Boolean, onChange: (Boolean) -> Unit) {
+private fun SettingSwitch(
+    label: String,
+    detail: String,
+    value: Boolean,
+    enabled: Boolean = true,
+    onChange: (Boolean) -> Unit,
+) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(label)
             Text(detail, style = MaterialTheme.typography.bodySmall)
         }
-        Switch(checked = value, onCheckedChange = onChange)
+        Switch(checked = value, onCheckedChange = onChange, enabled = enabled)
     }
 }
 
@@ -138,6 +144,9 @@ private fun MainScreen() {
     var address by remember { mutableStateOf(prefs.address) }
     var pairNote by remember { mutableStateOf("") }
     var showClaude by remember { mutableStateOf(prefs.showClaude) }
+    var nfcOnly by remember { mutableStateOf(prefs.nfcOnly) }
+    // Re-read when the link changes: the key is handed over once it's ready.
+    val nfcReady = remember(state.link, address) { prefs.nfcReady }
 
     val permissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         DongleService.start(ctx)
@@ -168,7 +177,13 @@ private fun MainScreen() {
         Text("Clip Dongle", style = MaterialTheme.typography.headlineMedium)
 
         Section("Dongle") {
-            Text(if (address == null) "Not paired" else state.detail)
+            Text(
+                when {
+                    address == null -> "Not paired"
+                    nfcOnly && nfcReady -> "NFC only: tap the phone on the dongle"
+                    else -> state.detail
+                },
+            )
             if (pairNote.isNotEmpty()) {
                 Text(pairNote, style = MaterialTheme.typography.bodySmall)
             } else if (address == null || state.link == Link.UNPAIRED) {
@@ -289,6 +304,23 @@ private fun MainScreen() {
             var autoClear by remember { mutableStateOf(prefs.clearClipSeconds > 0) }
             var delayMs by remember { mutableFloatStateOf(prefs.typingDelay.toFloat()) }
             var notifyCopied by remember { mutableStateOf(prefs.notifyCopied) }
+
+            SettingSwitch(
+                "NFC only (no Bluetooth)",
+                if (nfcReady || nfcOnly) {
+                    "No background connection or notification. Send text by tapping the phone on the dongle " +
+                        "(up to about ${NfcCodec.MAX_WRITE_TEXT} characters); small files from the drive come back the same way. " +
+                        "Get PC clipboard and bigger files need Bluetooth."
+                } else {
+                    "Available once the phone has connected to the dongle over Bluetooth (that hands over the NFC key)."
+                },
+                nfcOnly,
+                enabled = nfcReady || nfcOnly,
+            ) {
+                nfcOnly = it; prefs.nfcOnly = it
+                if (prefs.bluetoothOff) DongleService.stop(ctx) else DongleService.start(ctx)
+            }
+            HorizontalDivider()
 
             SettingSwitch("Copy the PC selection first", "Get PC clipboard presses Ctrl+C before saving. Avoid in terminals.", copyFirst) {
                 copyFirst = it; prefs.grabCopyFirst = it

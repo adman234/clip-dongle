@@ -67,4 +67,15 @@ class Prefs(ctx: Context) {
     var showClaude: Boolean
         get() = p.getBoolean("show_claude", false)
         set(v) = p.edit().putBoolean("show_claude", v).apply()
+
+    /** Use NFC only: no Bluetooth once the dongle has the NFC key. */
+    var nfcOnly: Boolean
+        get() = p.getBoolean("nfc_only", false)
+        set(v) = p.edit().putBoolean("nfc_only", v).apply()
+
+    /** The dongle has this phone's NFC key, so NFC works without Bluetooth. */
+    val nfcReady get() = address != null && keySentTo == address
+
+    /** NFC only is on and possible: don't connect over Bluetooth. */
+    val bluetoothOff get() = nfcOnly && nfcReady
 }

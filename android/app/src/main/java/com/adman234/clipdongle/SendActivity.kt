@@ -112,6 +112,10 @@ class SendActivity : ComponentActivity() {
             detail = "Open Clip Dongle and pair it first."
             return
         }
+        if (prefs.bluetoothOff) {
+            tapOnly(text)
+            return
+        }
         title = "Connecting…"
         detail = if (sensitive) "" else text.take(80)
         lifecycleScope.launch {
@@ -156,12 +160,35 @@ class SendActivity : ComponentActivity() {
         }
     }
 
+    /** NFC only is on: go straight to the tap. */
+    private fun tapOnly(text: String) {
+        val nfc = NfcAdapter.getDefaultAdapter(this)
+        when {
+            nfc == null || !nfc.isEnabled -> {
+                title = "Turn NFC on"
+                detail = "Clip Dongle is set to NFC only, so it sends by tapping the phone on the dongle."
+            }
+            text.toByteArray().size > NfcCodec.MAX_WRITE_TEXT -> {
+                title = "Too long to send by tap"
+                detail = "A tap carries up to about ${NfcCodec.MAX_WRITE_TEXT} characters. " +
+                    "To send this, turn off NFC only in Clip Dongle's settings."
+            }
+            else -> openTag(text)
+        }
+    }
+
     private fun openTag(text: String) {
         startActivity(Intent(this, TagActivity::class.java).putExtra(TagActivity.EXTRA_WRITE_TEXT, text))
         finish()
     }
 
     private fun grab() {
+        if (Prefs(this).bluetoothOff) {
+            title = "This needs Bluetooth"
+            detail = "Clip Dongle is set to NFC only. Instead, save the text onto the CLIPDONGLE drive " +
+                "and tap the phone on the dongle. Or turn off NFC only in the settings."
+            return
+        }
         title = "Getting the PC clipboard…"
         detail = "The dongle opens Run on the PC and saves the clipboard to its drive."
         lifecycleScope.launch {

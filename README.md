@@ -36,6 +36,8 @@ From then on the app connects by itself whenever the dongle is nearby and plugge
 
 If Bluetooth isn't connected, the app offers to **tap the phone on the dongle** instead (NFC).
 
+**NFC only:** in **Settings**, turn on **NFC only (no Bluetooth)** to stop using Bluetooth after pairing. The phone still connects once to hand the dongle its NFC key. After that it doesn't connect in the background, and there's no ongoing notification. Everything you send then goes by tap, up to about 3,900 characters. **Get PC clipboard** and files bigger than 3.8 KB still need Bluetooth.
+
 ### PC → phone
 
 - **Get PC clipboard** (tile or app). Select or copy the text on the PC first. The dongle presses Ctrl+C, opens Run and types a one-line command that saves the clipboard onto its drive. Text lands on your phone's clipboard. Files copied in Explorer come across as files. This needs a PC that allows the Run dialog and PowerShell, with a US keyboard layout.
