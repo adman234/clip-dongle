@@ -8,10 +8,16 @@
 #include <zephyr/random/random.h>
 #include <zephyr/storage/disk_access.h>
 #include <zephyr/drivers/disk.h>
+#include <zephyr/usb/class/usbd_msc.h>
 
 #include "fat.h"
 
 LOG_MODULE_REGISTER(ramdisk, LOG_LEVEL_INF);
+
+/* Expose the disk as the USB mass-storage class's one drive (LUN 0). Without
+ * this the class has no LUNs and Windows fails the device (Code 10).
+ * T10 fields: vendor up to 8 chars, product up to 16, revision up to 4. */
+USBD_DEFINE_MSC_LUN(clip, RAMDISK_NAME, "Clip", "Dongle Drive", "0.1");
 
 /* The PC writes data, FAT and directory in separate commands: act once it
  * has been quiet for this long. */
