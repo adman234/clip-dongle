@@ -1,4 +1,4 @@
-# Clip Dongle — build plan
+# Clip Dongle: build plan
 
 A keychain USB device for public PCs that moves text and small files between the PC and Adam's Pixel 11 Pro XL, with nothing installed on the PC.
 
@@ -154,6 +154,6 @@ Why this SDK: it has a USB keyboard + drive (HID + MSC) composite device, Blueto
 
 ## Sources
 - [Nordic nRF52840 Dongle](https://www.nordicsemi.com/Products/Development-hardware/nRF52840-Dongle)
-- [Makerdiary nRF52840 MDK USB Dongle — hardware](https://wiki.makerdiary.com/nrf52840-mdk-usb-dongle/hardware/)
-- [Nordic nRF52840 DK — NFC antenna interface](https://docs.nordicsemi.com/r/bundle/ug_nrf52840_dk/page/ug/dk/hw_nfc_if.html)
+- [Makerdiary nRF52840 MDK USB Dongle: hardware](https://wiki.makerdiary.com/nrf52840-mdk-usb-dongle/hardware/)
+- [Nordic nRF52840 DK: NFC antenna interface](https://docs.nordicsemi.com/r/bundle/ug_nrf52840_dk/page/ug/dk/hw_nfc_if.html)
 - [TinyUSB (MTP class, an alternative to the plain drive)](https://github.com/hathach/tinyusb)
