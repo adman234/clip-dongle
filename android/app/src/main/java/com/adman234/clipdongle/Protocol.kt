@@ -22,6 +22,12 @@ object Protocol {
     const val OP_ACK = 0x06
     const val OP_GRAB = 0x07
     const val OP_NFCKEY = 0x08
+    const val OP_LFREAD = 0x0A
+    const val OP_LFSEND = 0x0B
+
+    /** Inbox frames about 125 kHz cards (firmware/src/lf_card.h); the rest are files and events. */
+    const val FRAME_LF_DATA = 0x30
+    const val FRAME_LF_DONE = 0x31
 
     const val GRAB_COPY_FIRST = 0x01
     const val GRAB_CLEAR_AFTER = 0x02
@@ -52,6 +58,8 @@ object Protocol {
         require(key.size == 32)
         return byteArrayOf(OP_NFCKEY.toByte()) + key
     }
+    fun lfRead() = byteArrayOf(OP_LFREAD.toByte())
+    fun lfSend(command: ByteArray) = byteArrayOf(OP_LFSEND.toByte()) + command
 }
 
 /** Typing progress from the Status characteristic. */
@@ -86,6 +94,38 @@ data class TyperStatus(
             fun u16(i: Int) = (b[i].toInt() and 0xFF) or ((b[i + 1].toInt() and 0xFF) shl 8)
             return TyperStatus(b[0].toInt() and 0xFF, b[1].toInt() and 0xFF, u16(2), u16(4), u16(6))
         }
+    }
+}
+
+/** Puts the frames of one 125 kHz card operation back together. */
+class LfAssembler {
+    /** [samples] is empty after sending. */
+    class Done(val op: Int, val error: Int, val samples: ByteArray)
+
+    private val buf = ByteArrayOutputStream()
+
+    fun feed(frame: ByteArray): Done? {
+        fun u16(i: Int) = (frame[i].toInt() and 0xFF) or ((frame[i + 1].toInt() and 0xFF) shl 8)
+        when (frame[0].toInt() and 0xFF) {
+            Protocol.FRAME_LF_DATA -> if (frame.size > 3) {
+                if (u16(1) == 0) buf.reset()
+                if (u16(1) == buf.size()) buf.write(frame, 3, frame.size - 3) // else a gap: too short at the end
+            }
+            Protocol.FRAME_LF_DONE -> if (frame.size >= 3) {
+                val op = frame[1].toInt() and 0xFF
+                var error = frame[2].toInt() and 0xFF
+                val samples = buf.toByteArray()
+                if (op == Protocol.OP_LFREAD && error == 0 && (frame.size < 5 || u16(3) != samples.size)) {
+                    error = INCOMPLETE
+                }
+                return Done(op, error, samples)
+            }
+        }
+        return null
+    }
+
+    companion object {
+        const val INCOMPLETE = 0xFF
     }
 }
 

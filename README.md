@@ -49,6 +49,17 @@ Text from the PC goes straight onto the clipboard, quietly. A file that isn't te
 
 **Battery:** the dongle only turns on Bluetooth while a PC powers its USB port. Unplugged on your keys, its radio and light are off, and your phone isn't connected to it. While it is plugged in, the phone keeps the link on a slow, low-power interval and speeds it up only while text or a file is moving.
 
+## Keycards (Chameleon Ultra only)
+
+**Flash keycards** in the app reads and writes 125 kHz **T5577** cards held against the Chameleon. It needs Bluetooth, with the dongle plugged in.
+
+- **The box** holds the card's number, hidden except for the last 4 characters. The eye shows it. Type or paste anything that fits, or use **Generate**, **Copy** and **Send** (types it on the PC).
+- **Read** puts the card's number in the box. **Write** stores the box on a card, then reads the card back to check.
+- **Two kinds of card:**
+  - **20 digits:** up to 23 characters in Clip Dongle's own format. Ordinary door readers can't read it.
+  - **Standard (EM4100):** 10 digits, 0-9 and A-F. This is what ordinary 125 kHz door readers read.
+- **These cards aren't secure.** A T5577 has no encryption, so anyone who gets a cheap cloner close to a card can copy it, however long its number is.
+
 ## Passwords and keys
 
 - **Typed text never touches the PC's clipboard.** Characters a US keyboard can't type are skipped, and the app tells you how many.

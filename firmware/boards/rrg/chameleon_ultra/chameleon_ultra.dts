@@ -109,7 +109,14 @@
 		gpios = <1 GPIO_ACTIVE_HIGH>;
 		output-high;
 	};
-	/* HF reader chip (RC522) powered down */
+	/* 125 kHz antenna load switch open (it's for imitating a card) */
+	lf_modulation_off {
+		gpio-hog;
+		gpios = <13 GPIO_ACTIVE_HIGH>;
+		output-low;
+	};
+	/* Readers (RC522 and the 125 kHz amplifier) powered down; src/lf_card.c
+	 * switches this on while it uses a card */
 	reader_power_off {
 		gpio-hog;
 		gpios = <15 GPIO_ACTIVE_HIGH>;

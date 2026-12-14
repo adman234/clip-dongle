@@ -258,6 +258,16 @@ private fun MainScreen() {
             }
         }
 
+        Section("Keycards") {
+            FilledTonalButton(onClick = {
+                ctx.startActivity(Intent(ctx, KeycardActivity::class.java))
+            }, modifier = Modifier.fillMaxWidth()) { Text("Flash keycards") }
+            Text(
+                "Read and write 125 kHz T5577 cards held against the Chameleon.",
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
+
         imported?.let { (name, text) ->
             Section("Imported: $name") {
                 if (text == null) {

@@ -28,6 +28,11 @@ class DongleService : LifecycleService(), DongleClient.Listener {
         data class Failed(val message: String) : TypeResult
     }
 
+    sealed interface LfResult {
+        class Ok(val samples: ByteArray) : LfResult
+        class Failed(val message: String) : LfResult
+    }
+
     companion object {
         private val _state = MutableStateFlow(State())
         val state: StateFlow<State> = _state
@@ -36,6 +41,8 @@ class DongleService : LifecycleService(), DongleClient.Listener {
         val events = MutableStateFlow<Pair<Int, Long>?>(null)
 
         private const val SLOW_AFTER_MS = 3000L
+        private const val ATT_NOT_SUPPORTED = 0x06
+        private const val ATT_BUSY = 0x80
 
         @Volatile var instance: DongleService? = null
             private set
@@ -63,6 +70,8 @@ class DongleService : LifecycleService(), DongleClient.Listener {
     private val assembler = InboxAssembler()
     private val sendLock = Mutex()
     @Volatile private var statusSink: Channel<TyperStatus>? = null
+    private val lfLock = Mutex()
+    @Volatile private var lfSink: Channel<ByteArray>? = null
 
     // Fast connection interval only while data moves (main thread only).
     private var fastLink = false
@@ -146,6 +155,10 @@ class DongleService : LifecycleService(), DongleClient.Listener {
 
     override fun onInbox(frame: ByteArray) {
         boost()
+        if (frame.isNotEmpty() && (frame[0].toInt() == Protocol.FRAME_LF_DATA || frame[0].toInt() == Protocol.FRAME_LF_DONE)) {
+            lfSink?.trySend(frame)
+            return
+        }
         when (val r = assembler.feed(frame)) {
             is InboxAssembler.Result.File -> lifecycleScope.launch {
                 if (r.file.crcOk) {
@@ -214,6 +227,51 @@ class DongleService : LifecycleService(), DongleClient.Listener {
             }
         } finally {
             statusSink = null
+            sink.close()
+        }
+    }
+
+    /** Record the signal of the 125 kHz card on the dongle. */
+    suspend fun lfRead(): LfResult = lf(Protocol.OP_LFREAD, Protocol.lfRead())
+
+    /** Send commands to the 125 kHz card on the dongle, see [Keycard.writeCommand]. */
+    suspend fun lfSend(command: ByteArray): LfResult = lf(Protocol.OP_LFSEND, Protocol.lfSend(command))
+
+    private suspend fun lf(op: Int, bytes: ByteArray): LfResult = lfLock.withLock {
+        val c = client ?: return LfResult.Failed("Not connected")
+        val sink = Channel<ByteArray>(Channel.UNLIMITED)
+        lfSink = sink
+        try {
+            boost()
+            var st = c.write(bytes)
+            var tries = 0
+            while (st == ATT_BUSY && tries++ < 10) { // still finishing one that was cancelled
+                delay(300)
+                st = c.write(bytes)
+            }
+            when (st) {
+                0 -> Unit
+                ATT_NOT_SUPPORTED -> return LfResult.Failed(
+                    "The dongle's firmware can't use cards yet. Update it. (Only the Chameleon Ultra has a card reader.)",
+                )
+                ATT_BUSY -> return LfResult.Failed("The dongle is busy with a card")
+                else -> return LfResult.Failed(Protocol.errorText(st))
+            }
+            val assembler = LfAssembler()
+            withTimeoutOrNull(8_000) {
+                for (frame in sink) {
+                    val done = assembler.feed(frame)
+                    if (done == null || done.op != op) continue
+                    return@withTimeoutOrNull when (done.error) {
+                        0 -> LfResult.Ok(done.samples)
+                        LfAssembler.INCOMPLETE -> LfResult.Ok(ByteArray(0)) // worth another try
+                        else -> LfResult.Failed("The dongle's card reader failed (error ${done.error})")
+                    }
+                }
+                null
+            } ?: LfResult.Failed("No answer from the dongle")
+        } finally {
+            lfSink = null
             sink.close()
         }
     }

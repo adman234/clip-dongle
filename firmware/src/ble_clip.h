@@ -12,9 +12,11 @@
  *                 drive with a typed command (see macro.h)
  *   0x08 NFCKEY   32 bytes: AES-256 key for the NFC tag (see nfc_tap.h)
  *   0x09 RESTART  u8: 0 = restart, 1 = restart into the bootloader (update mode)
+ *   0x0A LFREAD, 0x0B LFSEND: 125 kHz cards, see lf_card.h
  * Status    6c1d0003-...  read + notify (encrypted), 8 bytes:
  *   u8 state, u8 error, u16 typed, u16 skipped, u16 first_skipped (LE)
  * Inbox     6c1d0004-...  notify (encrypted): files from the drive, see outbox.h
+ *   (and 125 kHz card signals, see lf_card.h)
  * ATT errors on Control: 0x80 busy, 0x81 too long, 0x82 USB not ready,
  *   0x83 bad sequence.
  */

@@ -14,6 +14,7 @@
 
 #include <hal/nrf_power.h>
 
+#include "lf_card.h"
 #include "macro.h"
 #include "nfc_tap.h"
 #include "outbox.h"
@@ -35,6 +36,9 @@ LOG_MODULE_REGISTER(ble_clip, LOG_LEVEL_INF);
 #define OP_GRAB 0x07
 #define OP_NFCKEY 0x08
 #define OP_RESTART 0x09 /* + u8: 0 = restart, 1 = into the bootloader (update mode) */
+
+#define OP_LFREAD 0x0A
+#define OP_LFSEND 0x0B
 
 #define ATT_ERR_BUSY 0x80
 #define ATT_ERR_TOO_LONG 0x81
@@ -340,6 +344,20 @@ static ssize_t ctrl_write(struct bt_conn *conn, const struct bt_gatt_attr *attr,
 		}
 		system_restart_later(p[1] == 1);
 		break;
+
+	case OP_LFREAD:
+	case OP_LFSEND: {
+		int err = p[0] == OP_LFREAD ? lf_card_read() : lf_card_send(&p[1], len - 1);
+
+		if (err == -EBUSY) {
+			return BT_GATT_ERR(ATT_ERR_BUSY);
+		} else if (err == -ENOTSUP) {
+			return BT_GATT_ERR(BT_ATT_ERR_NOT_SUPPORTED);
+		} else if (err) {
+			return BT_GATT_ERR(BT_ATT_ERR_INVALID_ATTRIBUTE_LEN);
+		}
+		break;
+	}
 
 	default:
 		return BT_GATT_ERR(BT_ATT_ERR_NOT_SUPPORTED);

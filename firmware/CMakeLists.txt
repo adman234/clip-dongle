@@ -18,3 +18,4 @@ target_sources(app PRIVATE
 	src/nfc_tap.c
 	src/system.c
 )
+target_sources_ifdef(CONFIG_BOARD_CHAMELEON_ULTRA app PRIVATE src/lf_card.c)

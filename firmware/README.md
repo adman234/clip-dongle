@@ -21,6 +21,7 @@ The dongle is a USB keyboard that types text from the paired phone, plus a small
 - **NFC tag** ([src/nfc_tap.h](src/nfc_tap.h)): a Type 4 tag holding the newest small file from the drive (up to about 3.8 KB), encrypted with AES-256-GCM. The phone can also write text to it to be typed. Each write must answer a fresh challenge, so a recorded tap can't be replayed. The key comes from the app over Bluetooth.
 - **Bluetooth:** a "Clip" service. The protocol is described in [src/ble_clip.h](src/ble_clip.h). Writing and reading need an encrypted, bonded link.
   - The dongle uses a fixed Bluetooth address, so Android's companion-device service can tell when it's nearby. Its advertised name identifies it as a Clip Dongle either way.
+- **125 kHz cards** (Chameleon Ultra only; [src/lf_card.h](src/lf_card.h)): sends timed bits to a card and records its signal. The app does the rest, in [Keycard.kt](../android/app/src/main/java/com/adman234/clipdongle/Keycard.kt): card formats, T5577 commands and decoding. The carrier, its gaps and the samples are timed by hardware (PWM0 and the ADC), so Bluetooth can't disturb them.
 - **Pairing:**
   - While no phone is paired, pairing is open.
   - After that, a new phone can pair only after someone opens a 2-minute window. Either **press Caps Lock 5 times within 4 seconds** on the PC the dongle is plugged into, or **hold button A for 2 seconds** (Chameleon Ultra). The new pairing replaces the old one.
@@ -63,7 +64,7 @@ The device keeps its stock bootloader, so you can always go back to the official
 
 **How the package is signed:** the stock bootloader only accepts packages signed with the Chameleon project's key. That key is published in the project's repository, so the build script fetches it from a fixed commit. Third-party copies of the device might use a different bootloader. If yours rejects the package, the fallback is flashing through the SWD test pads with a debug probe, for example a Raspberry Pi Pico running Raspberry Pi's "debugprobe" firmware.
 
-**How this firmware leaves the hardware:** the 125 kHz reader driver and the HF reader chip are switched off. The HF antenna is switched to the nRF52840's own NFC tag interface, ready for milestone 4.
+**How this firmware leaves the hardware:** the readers are switched off, except while the app uses a 125 kHz card. The HF antenna is switched to the nRF52840's own NFC tag interface, ready for milestone 4.
 
 ## Flash the XIAO nRF52840
 
