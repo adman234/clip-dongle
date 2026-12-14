@@ -177,6 +177,18 @@ class DongleClient(
         listener.onLink(Link.READY, "Connected")
     }
 
+    /**
+     * Connection interval: fast (about 15 ms) while data moves, slow (about 100 ms) when
+     * idle, so the radio sleeps between events. Queued after any running operation.
+     */
+    suspend fun fast(on: Boolean) {
+        mutex.withLock {
+            gatt?.requestConnectionPriority(
+                if (on) BluetoothGatt.CONNECTION_PRIORITY_HIGH else BluetoothGatt.CONNECTION_PRIORITY_LOW_POWER,
+            )
+        }
+    }
+
     /** Write to Control. Returns 0 or the dongle's error (see [Protocol.errorText]). */
     suspend fun write(bytes: ByteArray): Int {
         val ch = gatt?.getService(Protocol.SERVICE)?.getCharacteristic(Protocol.CONTROL) ?: return -1

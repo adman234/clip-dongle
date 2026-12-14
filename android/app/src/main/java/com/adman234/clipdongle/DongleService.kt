@@ -5,7 +5,9 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import androidx.lifecycle.LifecycleService
 import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
@@ -33,6 +35,8 @@ class DongleService : LifecycleService(), DongleClient.Listener {
         /** Events from the dongle, e.g. a "Get PC clipboard" that found nothing. */
         val events = MutableStateFlow<Pair<Int, Long>?>(null)
 
+        private const val SLOW_AFTER_MS = 3000L
+
         @Volatile var instance: DongleService? = null
             private set
 
@@ -59,6 +63,26 @@ class DongleService : LifecycleService(), DongleClient.Listener {
     private val assembler = InboxAssembler()
     private val sendLock = Mutex()
     @Volatile private var statusSink: Channel<TyperStatus>? = null
+
+    // Fast connection interval only while data moves (main thread only).
+    private var fastLink = false
+    private var slowDown: Job? = null
+
+    /** Speed the link up now; it slows down again [SLOW_AFTER_MS] after the last call. */
+    private fun boost() {
+        lifecycleScope.launch {
+            slowDown?.cancel()
+            if (!fastLink) {
+                fastLink = true
+                client?.fast(true)
+            }
+            slowDown = lifecycleScope.launch {
+                delay(SLOW_AFTER_MS)
+                fastLink = false
+                client?.fast(false)
+            }
+        }
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -93,7 +117,14 @@ class DongleService : LifecycleService(), DongleClient.Listener {
     override fun onLink(link: Link, detail: String) {
         _state.value = State(link, detail)
         Notify.updateConnection(this, detail)
-        if (link == Link.READY) lifecycleScope.launch { afterReady() }
+        if (link == Link.READY) {
+            lifecycleScope.launch { afterReady() }
+        } else {
+            lifecycleScope.launch {
+                slowDown?.cancel()
+                fastLink = false
+            }
+        }
     }
 
     private suspend fun afterReady() {
@@ -103,6 +134,8 @@ class DongleService : LifecycleService(), DongleClient.Listener {
         if (prefs.keySentTo != prefs.address) {
             if (c.write(Protocol.nfcKey(prefs.nfcKey)) == 0) prefs.keySentTo = prefs.address
         }
+        // Idle link: slow interval, so the radios sleep between connection events.
+        if (!fastLink) c.fast(false)
         // NFC only: Bluetooth was just for handing over the key.
         if (prefs.bluetoothOff) stopSelf()
     }
@@ -112,6 +145,7 @@ class DongleService : LifecycleService(), DongleClient.Listener {
     }
 
     override fun onInbox(frame: ByteArray) {
+        boost()
         when (val r = assembler.feed(frame)) {
             is InboxAssembler.Result.File -> lifecycleScope.launch {
                 if (r.file.crcOk) {
@@ -151,11 +185,13 @@ class DongleService : LifecycleService(), DongleClient.Listener {
         val sink = Channel<TyperStatus>(Channel.UNLIMITED)
         statusSink = sink
         try {
+            boost()
             var st = c.write(Protocol.begin(bytes.size))
             if (st != 0) return TypeResult.Failed(Protocol.errorText(st))
             val chunk = c.mtu - 3 - 1
             var i = 0
             while (i < bytes.size) {
+                boost()
                 st = c.write(Protocol.data(bytes.copyOfRange(i, minOf(i + chunk, bytes.size))))
                 if (st != 0) return TypeResult.Failed(Protocol.errorText(st))
                 i += chunk

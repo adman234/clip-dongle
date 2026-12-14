@@ -12,6 +12,8 @@
 #include <zephyr/settings/settings.h>
 #include <zephyr/sys/byteorder.h>
 
+#include <hal/nrf_power.h>
+
 #include "macro.h"
 #include "nfc_tap.h"
 #include "outbox.h"
@@ -66,6 +68,13 @@ static void adv_fn(struct k_work *w);
 static K_WORK_DELAYABLE_DEFINE(pairing_close_work, pairing_close_fn);
 static K_WORK_DELAYABLE_DEFINE(kick_work, kick_fn);
 static K_WORK_DEFINE(adv_work, adv_fn);
+static void power_fn(struct k_work *w);
+static K_WORK_DEFINE(power_work, power_fn);
+
+/* Bluetooth only runs while a PC powers the USB port: without one there is
+ * nothing to type on and no drive, so on battery the radio stays off. */
+static atomic_t usb_power = ATOMIC_INIT(1);
+static atomic_t bt_ready;
 
 static const struct bt_data ad[] = {
 	BT_DATA_BYTES(BT_DATA_FLAGS, (BT_LE_AD_GENERAL | BT_LE_AD_NO_BREDR)),
@@ -78,7 +87,9 @@ static const struct bt_data sd[] = {
 
 static void idle_led(void)
 {
-	if (cur_conn) {
+	if (!atomic_get(&usb_power)) {
+		status_led_set(STATUS_LED_OFF);
+	} else if (cur_conn) {
 		status_led_set(STATUS_LED_CONNECTED);
 	} else if (atomic_get(&pairing_open)) {
 		status_led_set(STATUS_LED_PAIRING);
@@ -341,11 +352,38 @@ static ssize_t ctrl_write(struct bt_conn *conn, const struct bt_gatt_attr *attr,
 static void adv_fn(struct k_work *w)
 {
 	ARG_UNUSED(w);
+	if (!atomic_get(&bt_ready) || !atomic_get(&usb_power)) {
+		return;
+	}
 	int err = bt_le_adv_start(BT_LE_ADV_CONN_FAST_2, ad, ARRAY_SIZE(ad), sd, ARRAY_SIZE(sd));
 
 	if (err && err != -EALREADY) {
 		LOG_ERR("advertising failed: %d", err);
 	}
+}
+
+static void power_fn(struct k_work *w)
+{
+	ARG_UNUSED(w);
+	if (!atomic_get(&bt_ready)) {
+		return;
+	}
+	if (atomic_get(&usb_power)) {
+		adv_fn(NULL);
+	} else {
+		bt_le_adv_stop();
+		if (cur_conn) {
+			bt_conn_disconnect(cur_conn, BT_HCI_ERR_REMOTE_POWER_OFF);
+		}
+	}
+	idle_led();
+}
+
+void ble_clip_set_usb_power(bool present)
+{
+	LOG_INF("USB power %s", present ? "on" : "off");
+	atomic_set(&usb_power, present ? 1 : 0);
+	k_work_submit(&power_work);
 }
 
 static void kick_fn(struct k_work *w)
@@ -367,6 +405,11 @@ static void connected(struct bt_conn *conn, uint8_t err)
 	}
 	if (cur_conn) {
 		bt_conn_disconnect(conn, BT_HCI_ERR_CONN_LIMIT_EXCEEDED);
+		return;
+	}
+	if (!atomic_get(&usb_power)) {
+		/* Unplugged while this connection was being made. */
+		bt_conn_disconnect(conn, BT_HCI_ERR_REMOTE_POWER_OFF);
 		return;
 	}
 	cur_conn = bt_conn_ref(conn);
@@ -526,6 +569,9 @@ int ble_clip_init(void)
 		atomic_set(&pairing_open, 1);
 		LOG_INF("no bonded phone: pairing open");
 	}
+	/* VBUS events may have come before Bluetooth was up: read it now. */
+	atomic_set(&usb_power, nrf_power_usbregstatus_vbusdet_get(NRF_POWER) ? 1 : 0);
+	atomic_set(&bt_ready, 1);
 	idle_led();
 	k_work_submit(&adv_work);
 	return 0;

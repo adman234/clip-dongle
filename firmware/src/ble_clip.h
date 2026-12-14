@@ -32,6 +32,9 @@ int ble_clip_init(void);
 /* Allow a new phone to pair for 120 s. The new bond replaces the old one. */
 void ble_clip_open_pairing_window(void);
 
+/* A PC powers the USB port (or stopped). Without it Bluetooth is off. */
+void ble_clip_set_usb_power(bool present);
+
 /* A bonded phone is connected, encrypted and subscribed to Inbox. */
 bool ble_clip_inbox_ready(void);
 

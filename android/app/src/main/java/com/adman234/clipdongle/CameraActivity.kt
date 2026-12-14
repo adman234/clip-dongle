@@ -109,6 +109,8 @@ private fun CameraScreen(onDone: () -> Unit) {
                                     if (found.isNullOrBlank()) {
                                         note = "No text found. Get closer and hold steady."
                                     } else {
+                                        // Camera off while the result shows; it comes back on Retake.
+                                        controller.unbind()
                                         text = found
                                     }
                                 }

@@ -47,6 +47,8 @@ If Bluetooth isn't connected, the app offers to **tap the phone on the dongle** 
 
 Text from the PC goes straight onto the clipboard, quietly. A file that isn't text shows a notification with **Share**, which sends it anywhere. Two optional switches under **Settings**: a notification for text as well, and **Send to Claude** buttons, which open the Claude app with the text, or with the file itself for PDFs, pictures and Word files.
 
+**Battery:** the dongle only turns on Bluetooth while a PC powers its USB port. Unplugged on your keys, its radio and light are off, and your phone isn't connected to it. While it is plugged in, the phone keeps the link on a slow, low-power interval and speeds it up only while text or a file is moving.
+
 ## Passwords and keys
 
 - **Typed text never touches the PC's clipboard.** Characters a US keyboard can't type are skipped, and the app tells you how many.

@@ -58,6 +58,7 @@ static void on_host_leds(uint8_t leds)
 
 static void on_vbus(bool present)
 {
+	ble_clip_set_usb_power(present);
 	if (!present) {
 		/* Unplugged: stop typing and forget whatever the PC left. */
 		typer_abort();
