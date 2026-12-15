@@ -57,6 +57,11 @@ class KeycardActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent { AppTheme { Surface(Modifier.fillMaxSize()) { KeycardScreen(onClose = { finish() }) } } }
     }
+
+    override fun onStart() {
+        super.onStart()
+        DongleService.start(this)
+    }
 }
 
 /** Dots for all but the last 4 characters. */

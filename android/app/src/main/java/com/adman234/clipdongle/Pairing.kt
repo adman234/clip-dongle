@@ -109,14 +109,22 @@ object Pairing {
         }
     }
 
+    /** Have Android start [PresenceService] when the dongle comes and goes: background mode only. */
+    @Suppress("DEPRECATION")
+    fun observe(ctx: Context, on: Boolean) {
+        val address = Prefs(ctx).address ?: return
+        runCatching {
+            if (on) cdm(ctx).startObservingDevicePresence(address) else cdm(ctx).stopObservingDevicePresence(address)
+        }
+    }
+
     /** Remember the dongle and start talking to it. */
     private fun keep(ctx: Context, address: String) {
         val prefs = Prefs(ctx)
         prefs.address = address
         // A new pairing: hand the NFC key over again (also lets NFC only connect once).
         prefs.keySentTo = null
-        @Suppress("DEPRECATION")
-        runCatching { cdm(ctx).startObservingDevicePresence(address) }
+        observe(ctx, prefs.background)
         DongleService.start(ctx)
     }
 
@@ -128,15 +136,22 @@ object Pairing {
     }
 }
 
-/** Starts and stops [DongleService] as the dongle comes and goes. */
+/** Starts and stops [DongleService] as the dongle comes and goes (background mode only). */
 class PresenceService : CompanionDeviceService() {
-    @Deprecated("Android 15 and older")
-    override fun onDeviceAppeared(associationInfo: AssociationInfo) = DongleService.start(this)
+    private val background get() = Prefs(this).background
 
     @Deprecated("Android 15 and older")
-    override fun onDeviceDisappeared(associationInfo: AssociationInfo) = DongleService.stop(this)
+    override fun onDeviceAppeared(associationInfo: AssociationInfo) {
+        if (background) DongleService.start(this)
+    }
+
+    @Deprecated("Android 15 and older")
+    override fun onDeviceDisappeared(associationInfo: AssociationInfo) {
+        if (background) DongleService.stop(this)
+    }
 
     override fun onDevicePresenceEvent(event: DevicePresenceEvent) {
+        if (!background) return
         when (event.event) {
             DevicePresenceEvent.EVENT_BLE_APPEARED, DevicePresenceEvent.EVENT_BT_CONNECTED ->
                 DongleService.start(this)

@@ -36,7 +36,9 @@ From then on the app connects by itself whenever the dongle is nearby and plugge
 
 If Bluetooth isn't connected, the app offers to **tap the phone on the dongle** instead (NFC).
 
-**NFC only:** in **Settings**, turn on **NFC only (no Bluetooth)** to stop using Bluetooth after pairing. The phone still connects once to hand the dongle its NFC key. After that it doesn't connect in the background, and there's no ongoing notification. Everything you send then goes by tap, up to about 3,900 characters. **Get PC clipboard** and files bigger than 3.8 KB still need Bluetooth.
+**Background:** the phone connects to the dongle only while the app or one of its tiles is in use, and disconnects 30 seconds after you leave, so there's no notification and no Bluetooth link the rest of the time. Files saved to the drive wait on the dongle until the next connection. To have text and files from the PC arrive while the app is closed, turn on **Stay connected in the background** in **Settings**. Android then shows a notification while it's connected.
+
+**NFC only:** in **Settings**, turn on **NFC only (no Bluetooth)** to stop using Bluetooth after pairing. The phone still connects once to hand the dongle its NFC key. After that it doesn't connect over Bluetooth at all, even with the app open. Everything you send then goes by tap, up to about 3,900 characters. **Get PC clipboard** and files bigger than 3.8 KB still need Bluetooth.
 
 ### PC → phone
 

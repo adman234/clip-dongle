@@ -68,6 +68,11 @@ class Prefs(ctx: Context) {
         get() = p.getBoolean("show_claude", false)
         set(v) = p.edit().putBoolean("show_claude", v).apply()
 
+    /** Stay connected while the app is closed (needs a notification). Off: only while the app or a tile is in use. */
+    var background: Boolean
+        get() = p.getBoolean("background", false)
+        set(v) = p.edit().putBoolean("background", v).apply()
+
     /** Use NFC only: no Bluetooth once the dongle has the NFC key. */
     var nfcOnly: Boolean
         get() = p.getBoolean("nfc_only", false)

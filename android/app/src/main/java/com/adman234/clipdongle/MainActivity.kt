@@ -68,8 +68,14 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         Notify.createChannels(this)
-        DongleService.start(this)
+        // Older versions watched for the dongle always; now only in background mode.
+        Pairing.observe(this, Prefs(this).background)
         setContent { AppTheme { Surface(Modifier.fillMaxSize()) { MainScreen() } } }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        DongleService.start(this)
     }
 }
 
@@ -329,6 +335,19 @@ private fun MainScreen() {
             ) {
                 nfcOnly = it; prefs.nfcOnly = it
                 if (prefs.bluetoothOff) DongleService.stop(ctx) else DongleService.start(ctx)
+            }
+            var background by remember { mutableStateOf(prefs.background) }
+            SettingSwitch(
+                "Stay connected in the background",
+                "Text and files from the PC arrive even while the app is closed, but Android then shows a " +
+                    "notification. Off: the phone connects only while the app or a tile is in use, and files " +
+                    "saved to the drive wait there until then.",
+                background,
+                enabled = !nfcOnly,
+            ) {
+                background = it; prefs.background = it
+                Pairing.observe(ctx, it)
+                DongleService.start(ctx)
             }
             HorizontalDivider()
 

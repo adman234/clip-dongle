@@ -3,7 +3,10 @@ package com.adman234.clipdongle
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleService
+import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
@@ -17,8 +20,10 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
- * Keeps the Bluetooth link to the dongle while it's around (started by
- * [PresenceService] when the dongle appears, or by the app).
+ * The Bluetooth link to the dongle. Normally it runs only while the app (or a
+ * tile's card) is on screen, plus [IDLE_STOP_MS], with no notification. With
+ * "Stay connected in the background" it's a foreground service that
+ * [PresenceService] starts whenever the dongle is nearby.
  */
 class DongleService : LifecycleService(), DongleClient.Listener {
     data class State(val link: Link = Link.OFF, val detail: String = "Not connected")
@@ -41,6 +46,8 @@ class DongleService : LifecycleService(), DongleClient.Listener {
         val events = MutableStateFlow<Pair<Int, Long>?>(null)
 
         private const val SLOW_AFTER_MS = 3000L
+        /** How long the link stays up after the app leaves the screen. */
+        private const val IDLE_STOP_MS = 30_000L
         private const val ATT_NOT_SUPPORTED = 0x06
         private const val ATT_BUSY = 0x80
 
@@ -49,8 +56,13 @@ class DongleService : LifecycleService(), DongleClient.Listener {
 
         fun start(ctx: Context) {
             val p = Prefs(ctx)
-            if (p.address != null && !p.bluetoothOff) {
-                ctx.startForegroundService(Intent(ctx, DongleService::class.java))
+            if (p.address == null || p.bluetoothOff) return
+            val intent = Intent(ctx, DongleService::class.java)
+            if (p.background) {
+                ctx.startForegroundService(intent)
+            } else {
+                // Only works while the app is on screen, which is the point.
+                runCatching { ctx.startService(intent) }
             }
         }
 
@@ -72,6 +84,26 @@ class DongleService : LifecycleService(), DongleClient.Listener {
     @Volatile private var statusSink: Channel<TyperStatus>? = null
     private val lfLock = Mutex()
     @Volatile private var lfSink: Channel<ByteArray>? = null
+
+    private var foreground = false
+    private var idleStop: Job? = null
+
+    /** Without background mode, disconnect a little after the app leaves the screen. */
+    private val appVisibility = LifecycleEventObserver { _, event ->
+        when (event) {
+            Lifecycle.Event.ON_START -> idleStop?.cancel()
+            Lifecycle.Event.ON_STOP -> if (!Prefs(this).background) stopWhenIdle()
+            else -> {}
+        }
+    }
+
+    private fun stopWhenIdle() {
+        idleStop?.cancel()
+        idleStop = lifecycleScope.launch {
+            delay(IDLE_STOP_MS)
+            stopSelf()
+        }
+    }
 
     // Fast connection interval only while data moves (main thread only).
     private var fastLink = false
@@ -96,26 +128,39 @@ class DongleService : LifecycleService(), DongleClient.Listener {
     override fun onCreate() {
         super.onCreate()
         Notify.createChannels(this)
-        startForeground(
-            Notify.ID_CONNECTION,
-            Notify.connection(this, "Looking for your dongle"),
-            ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE,
-        )
         instance = this
+        ProcessLifecycleOwner.get().lifecycle.addObserver(appVisibility)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         super.onStartCommand(intent, flags, startId)
-        val address = Prefs(this).address
+        val prefs = Prefs(this)
+        if (prefs.background) {
+            // Also refreshes the notification when it's already showing.
+            foreground = runCatching {
+                startForeground(
+                    Notify.ID_CONNECTION,
+                    Notify.connection(this, _state.value.detail),
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE,
+                )
+            }.isSuccess
+        } else {
+            if (foreground) stopForeground(STOP_FOREGROUND_REMOVE)
+            foreground = false
+            val onScreen = ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+            if (!onScreen) stopWhenIdle()
+        }
+        val address = prefs.address
         if (address == null) {
             stopSelf()
         } else if (client == null) {
             client = DongleClient(this, address, lifecycleScope, this).also { it.connect(auto = false) }
         }
-        return START_STICKY
+        return if (prefs.background) START_STICKY else START_NOT_STICKY
     }
 
     override fun onDestroy() {
+        ProcessLifecycleOwner.get().lifecycle.removeObserver(appVisibility)
         client?.close()
         client = null
         instance = null
@@ -125,7 +170,7 @@ class DongleService : LifecycleService(), DongleClient.Listener {
 
     override fun onLink(link: Link, detail: String) {
         _state.value = State(link, detail)
-        Notify.updateConnection(this, detail)
+        if (foreground) Notify.updateConnection(this, detail)
         if (link == Link.READY) {
             lifecycleScope.launch { afterReady() }
         } else {
